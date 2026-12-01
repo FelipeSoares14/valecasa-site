@@ -40,6 +40,11 @@
     set('seed', 1);
   }
 
+  /* conta nova começa vazia de verdade */
+  const DADOS = ['buscas','pastas','notas','contatos','quanto','seguindo','minhaNota','seed','vistos','notif'];
+  function zeraConta(){ T.setFavs([]); DADOS.forEach(k=>{ try{ localStorage.removeItem('vc:pt:'+k); }catch(e){} }); set('limpo', 2); }
+  { const u0=T.user(); if(u0 && u0.novo && get('limpo',0)<2) zeraConta(); }
+
   /* ================= login ================= */
   const GOOGLE = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>`;
   const APPLE = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>`;
@@ -86,8 +91,7 @@
     } else {
       const partes=email.split('@')[0].split(/[._-]+/).filter(Boolean).map(p=>p.charAt(0).toUpperCase()+p.slice(1));
       u = {nome: partes.slice(0,2).join(' ') || 'Você', email, tel:'', mora:null, neg:'buy', quando:'Só estou olhando', interesse:[], via, novo:true};
-      if(get('seed')) T.setFavs([]); // os favoritos de exemplo eram da conta da Marina
-      ['buscas','pastas','notas','contatos','quanto','seguindo','minhaNota','seed'].forEach(k=>localStorage.removeItem('vc:pt:'+k));
+      zeraConta(); // primeira visita: nada de vestígio de navegação anterior
     }
     set('user', u); set('saiu', 0); VC.closeModal();
     VC.toast(`Oi, ${primeiro(u)}! Você entrou com ${via==='google'?'o Google':via==='apple'?'a Apple':'seu e-mail'}.`);
@@ -104,6 +108,7 @@
   document.addEventListener('click', e=>{
     const l=e.target.closest('[data-ptlogin]'); if(l){ e.preventDefault(); VC.closeModal(); login({ir:'conta'}); return; }
     if(e.target.closest('[data-sair]')){ e.preventDefault(); sair(); }
+    const tg=e.target.closest('[data-utg]'); if(tg){ const u=$('.pt-u'), f=!u.classList.contains('fechado'); u.classList.toggle('fechado', f); const h=$('.pt-hdr'); if(h) h.classList.toggle('menu-fechado', f); set('menuFechado', f?1:0); tg.setAttribute('aria-expanded', !f); tg.setAttribute('aria-label', f?'Abrir o menu':'Recolher o menu'); tg.title = f?'Abrir o menu':'Recolher o menu'; }
   });
 
   /* ================= moldura da área ================= */
@@ -112,17 +117,23 @@
   const subtitulo = u => u.novo ? 'Conta nova' : ({buy:'Procurando casa pra comprar', rent:'Procurando imóvel pra alugar', both:'Procurando imóvel'})[u.neg||'buy'];
   function moldura(sec, titulo, sub, corpo, acao=''){
     const u=T.user(), novos=get('buscas',[]).reduce((a,b)=>a+(b.novos||0),0);
-    const link = ([k,l,i]) => `<a href="#conta${k?'-'+k:''}" ${sec===k?'aria-current="page"':''}>${ic(i,'i-20')}<span>${l}</span>${k==='buscas'&&novos?`<em>${novos}</em>`:''}</a>`;
-    return `<div class="pt-u"><aside class="pt-u-side" aria-label="Minha conta">
+    const link = ([k,l,i]) => `<a href="#conta${k?'-'+k:''}" title="${l}" ${sec===k?'aria-current="page"':''}>${ic(i,'i-20')}<span>${l}</span>${k==='buscas'&&novos?`<em>${novos}</em>`:''}</a>`;
+    const fechado = !!get('menuFechado',0);
+    return `<div class="pt-u ${fechado?'fechado':''}"><aside class="pt-u-side" aria-label="Minha conta">
+        <button type="button" class="pt-u-tg" data-utg aria-expanded="${!fechado}" aria-label="${fechado?'Abrir o menu':'Recolher o menu'}" title="${fechado?'Abrir o menu':'Recolher o menu'}">${ic('i-chev-l','i-20')}</button>
         <div class="pt-u-me"><span class="pt-avatar lg">${esc(T.inicial(u))}</span><div><b>${esc(u.nome)}</b><span>${esc(subtitulo(u))}</span></div></div>
         <nav class="pt-u-nav" aria-label="Minha busca"><span class="pt-u-lbl">Minha busca</span>${MENU.map(link).join('')}</nav>
-        <nav class="pt-u-nav" aria-label="Conta"><span class="pt-u-lbl">Conta</span>${CONTA.map(link).join('')}<button type="button" data-sair>${ic('i-arrow-l','i-20')}<span>Sair</span></button></nav>
-        <div class="pt-u-promo"><b>Tem um imóvel em ${esc(C().curta)}?</b><span>Aqui o destaque é de quem faz o melhor anúncio, não de quem paga mais.</span><button type="button" class="pt-linkish" data-anunciar>Quero anunciar</button></div>
+        <nav class="pt-u-nav" aria-label="Conta"><span class="pt-u-lbl">Conta</span>${CONTA.map(link).join('')}<button type="button" data-sair title="Sair">${ic('i-arrow-l','i-20')}<span>Sair</span></button></nav>
+        <div class="pt-u-promo"><b>Tem um imóvel em ${esc(C().curta)}?</b><span>Aqui o destaque é de quem faz o melhor anúncio, não de quem paga mais.</span><button type="button" class="pt-btn pt-btn-green pt-btn-sm" data-anunciar>Anunciar imóvel</button></div>
       </aside>
       <div class="pt-u-main"><header class="pt-u-h"><div><h1>${titulo}</h1>${sub?`<p>${sub}</p>`:''}</div>${acao}</header>${corpo}
       <footer class="pt-u-foot"><span>ValeCasa · O jeito certo de procurar imóveis.</span><a href="#metodologia">Ajuda</a><a href="#inicio" data-soon="A política de privacidade entra no site final.">Privacidade</a></footer></div></div>`;
   }
-  const mount = (html, title) => VC.mount('pt', html, {hdr:'light', nav:'', title});
+  const mount = (html, title) => { VC.mount('pt', html, {hdr:'light', nav:'', title});
+    // na área do usuário o cabeçalho ocupa a largura toda, alinhado ao menu lateral e ao conteúdo
+    const h=$('.pt-hdr'); if(h && $('.pt-u')) h.classList.add('is-app', ...($('.pt-u.fechado')?['menu-fechado']:[]));
+    // links de canto dos cards (Ver todos, Gerenciar...) em tinta neutra com seta, como os "Ver todos" do portal
+    $$('.pt-u-bh>a, .pt-u-q>a').forEach(a=>{ if(!a.querySelector('svg')) a.insertAdjacentHTML('beforeend', ic('i-arrow','i-12')); }); };
   function portao(sec){
     mount(`<section class="pt-wrap pt-u-gate"><span class="pt-login-mark">${T.MARK}</span><h1>Sua área no ValeCasa</h1><p>Entre para ver seus favoritos, buscas salvas, contatos e quanto você pode pagar. Leva menos de um minuto.</p><button class="pt-btn pt-btn-green pt-btn-lg" type="button" id="u-gate">Entrar ou criar conta</button></section>`, 'Minha conta');
     $('#u-gate').addEventListener('click', ()=>login({ir: location.hash.slice(1)}));
@@ -137,7 +148,7 @@
       return {k, href:'#imovel-'+im.id, foto:im.fotos[0], fin:im.fin, tit:`${im.tipo} · ${im.bairro}`, preco:T.precoI(im).replace(/<small>.*<\/small>/,'/total'), old:im.antes?brl(im.antes):'', attrs:attrs(im), tag, saiu:tag&&tag[1]==='x', valor:T.total(im), t:im.dias};
     }
     const l=T.lanc(id); if(!l) return null;
-    return {k, href:'#lancamento-'+l.id, foto:l.foto, fin:'venda', tit:`Lançamento · ${l.nome}`, preco:'A partir de '+brl(l.preco), old:'', attrs:`${l.q} quartos · ${l.ar} m² · ${T.FASE[l.fase]}`, tag:['Lançamento','p'], valor:l.preco, t:5};
+    return {k, href:'#lancamento-'+l.id, foto:l.foto, fin:'venda', tit:`Lançamento · ${l.nome}`, preco:'A partir de '+brl(l.preco), old:'', attrs:`${l.q} quartos · ${l.ar} m² · ${T.FASE[l.fase]}`, tag:['Lançamento','p'], valor:l.preco, t:5, lanc:true, bairro:l.bairro, curto:brl(l.preco)};
   }
   const attrs = im => [im.q?im.q+' '+plural(im.q,'quarto','quartos'):'', im.v?im.v+' '+plural(im.v,'vaga','vagas'):'', im.a?im.a+' m²':(im.at?im.at+' m²':'')].filter(Boolean).join(' · ');
   const favItems = () => T.favsList().map(itemFav).filter(Boolean);
@@ -146,7 +157,7 @@
   const mini = (foto, cls='') => `<span class="pt-u-thumb ${cls}">${img(foto,'')}</span>`;
   const stars = (n, btn) => `<span class="pt-u-stars" ${btn?'role="group" aria-label="Sua nota"':''}>${[1,2,3,4,5].map(i=>btn?`<button type="button" data-nota="${i}" aria-label="Nota ${i} de 5" class="${i<=n?'on':''}">${ic('i-star')}</button>`:ic('i-star', i<=Math.round(n)?'on':'')).join('')}</span>`;
   const seg = (attr, L, cur) => `<div class="pt-u-seg" role="group">${L.map(([k,l])=>`<button type="button" ${attr}="${k}" aria-pressed="${cur===k}">${l}</button>`).join('')}</div>`;
-  function cardNovo(im){ return `<a class="pt-u-card" href="#imovel-${im.id}"><span class="pt-u-ph">${img(im.fotos[0], im.tit)}<span class="pt-u-tag y">Novo</span>${T.favBtn('i:'+im.id)}</span><span class="pt-hood">${esc(im.tipo)} · ${esc(im.bairro)}</span><b>${T.precoI(im)}</b><span class="pt-u-at">${attrs(im)}</span></a>`; }
+  function cardNovo(im){ return `<a class="pt-u-card" href="#imovel-${im.id}"><span class="pt-u-ph">${img(im.fotos[0], im.tit)}<span class="pt-u-tag n">Novo</span>${T.favBtn('i:'+im.id)}</span><span class="pt-hood">${esc(im.tipo)} · ${esc(im.bairro)}</span><b>${T.precoI(im)}</b><span class="pt-u-at">${attrs(im)}</span></a>`; }
   function quantoCalc(q){
     const parcela=q.renda*.3, i=Math.pow(1.11,1/12)-1, n=q.prazo*12, fin=parcela*(1-Math.pow(1+i,-n))/i;
     return {parcela, fin, maxBuy: Math.round((fin+q.entrada+q.fgts)/5000)*5000, maxRent: Math.round(parcela/50)*50};
@@ -165,17 +176,17 @@
     const novos = T.imoveis().filter(im=>im.fin==='venda' && im.tipo==='Casa').sort((a,b)=>a.dias-b.dias).slice(0,3);
     const qc = q ? quantoCalc(q) : null;
     const corpo = `<section class="pt-u-stats" aria-label="Resumo">
-        <a href="#conta-buscas" class="pt-u-stat hero"><div><span class="pt-u-lbl">Novos nas suas buscas</span><b>${novosTot}</b><small>${novosTot?'5 chegaram desde terça':'Nada novo desde terça'}</small></div><span class="pt-u-bars" aria-hidden="true">${[18,30,24,40,34,52,46,72].map((h,i)=>`<i style="height:${h}px" class="${i===7?'on':''}"></i>`).join('')}</span></a>
-        <a href="#conta-favoritos" class="pt-u-stat"><span class="pt-u-lbl">Favoritos</span><b>${F.length}</b><small class="${baixou?'g':''}">${baixou?`↓ ${baixou} ${plural(baixou,'baixou','baixaram')} de preço`:'Tudo igual nos seus favoritos'}</small></a>
-        <a href="#conta-contatos" class="pt-u-stat"><span class="pt-u-lbl">Contatos feitos</span><b>${cont.length}</b><small>${cont.length?'O último foi '+quando(cont[0].when).toLowerCase():'Nenhum ainda'}</small></a>
-        <a href="#conta-quanto" class="pt-u-stat"><span class="pt-u-lbl">Você pode pagar até</span><b>${qc?brlK(qc.maxBuy).replace(' mil',' mil'):'—'}</b><small>${qc?'Estimativa com '+brlK(q.entrada)+' de entrada':'Fazer a conta'}</small></a>
+        <a href="#conta-buscas" class="pt-u-stat hero"><span class="pt-u-sic">${ic('i-bell','i-24')}</span><span class="pt-u-lbl">Novos nas suas buscas</span><b>${novosTot}</b><small>${novosTot?'5 chegaram desde terça':'Nada novo desde terça'}</small></a>
+        <a href="#conta-favoritos" class="pt-u-stat"><span class="pt-u-sic">${ic('i-heart','i-24')}</span><span class="pt-u-lbl">Favoritos</span><b>${F.length}</b><small class="${baixou?'g':''}">${baixou?`↓ ${baixou} ${plural(baixou,'baixou','baixaram')} de preço`:'Tudo igual nos seus favoritos'}</small></a>
+        <a href="#conta-contatos" class="pt-u-stat"><span class="pt-u-sic">${ic('i-chat','i-24')}</span><span class="pt-u-lbl">Contatos feitos</span><b>${cont.length}</b><small>${cont.length?'O último foi '+quando(cont[0].when).toLowerCase():'Nenhum ainda'}</small></a>
+        <a href="#conta-quanto" class="pt-u-stat"><span class="pt-u-sic">${ic('i-calc','i-24')}</span><span class="pt-u-lbl">Você pode pagar até</span><b>${qc?brlK(qc.maxBuy).replace(' mil',' mil'):'—'}</b><small>${qc?'Estimativa com '+brlK(q.entrada)+' de entrada':'Fazer a conta'}</small></a>
       </section>
       <div class="pt-u-row r21">
         <section class="pt-u-box"><div class="pt-u-bh"><h2>Novidades das suas buscas</h2><a href="#conta-buscas">Ver os ${novosTot}</a></div>
           <div class="pt-chips sm" id="u-nb">${[['', 'Todas · '+novosTot]].concat(buscas.filter(b=>b.novos).map(b=>[b.id, nomeBusca(b)+' · '+b.novos])).map(([k,l],i)=>`<button type="button" class="pt-chip" data-nb="${k}" aria-pressed="${!i}">${esc(l)}</button>`).join('')}</div>
           <div class="pt-u-g3" id="u-nb-l">${novos.map(cardNovo).join('')}</div></section>
         <section class="pt-u-box"><div class="pt-u-bh"><h2>Nos seus favoritos</h2><a href="#conta-favoritos">Ver todos</a></div>
-          ${F.length ? `<ul class="pt-u-list">${F.slice(0,4).map(f=>`<li><a href="${f.href}">${mini(f.foto, f.saiu?'gray':'')}<span><span class="pt-hood">${esc(f.tit.split(' · ')[1])}</span><b>${f.preco}</b></span>${f.tag?`<em class="pt-u-chip ${f.tag[1]}">${esc(f.tag[0])}</em>`:''}</a></li>`).join('')}</ul>` : vazio('Toque no coração pra guardar imóveis aqui.','Quando um deles baixar de preço, você fica sabendo.','#busca','Buscar imóveis')}</section>
+          ${F.length ? `<ul class="pt-u-list">${F.slice(0,4).map(f=>`<li><a href="${f.href}">${f.lanc?`<span class="pt-u-thumb has-tag">${img(f.foto,'')}<em>Lançamento</em></span>`:mini(f.foto, f.saiu?'gray':'')}<span><span class="pt-hood">${esc(f.lanc?f.bairro:f.tit.split(' · ')[1])}</span><b>${f.lanc?`<small>a partir de</small> ${f.curto}`:f.preco}</b></span>${f.tag&&!f.lanc?`<em class="pt-u-chip ${f.tag[1]}">${esc(f.tag[0])}</em>`:''}</a></li>`).join('')}</ul>` : vazio('Toque no coração pra guardar imóveis aqui.','Quando um deles baixar de preço, você fica sabendo.','#busca','Buscar imóveis')}</section>
       </div>
       <div class="pt-u-row r3">
         <section class="pt-u-box"><div class="pt-u-bh"><h2>Buscas salvas</h2><a href="#conta-buscas">Gerenciar</a></div>
@@ -192,16 +203,16 @@
         <section class="pt-u-box"><div class="pt-u-bh"><h2>Vistos recentemente</h2><a href="#conta-historico">Histórico</a></div>
           <div class="pt-u-g2">${V.slice(0,4).map(im=>`<a class="pt-u-seen" href="#imovel-${im.id}">${mini(im.fotos[0])}<span class="pt-hood">${esc(im.bairro)}</span><b>${T.precoI(im)}</b></a>`).join('') || '<p class="pt-u-p">Os imóveis que você abrir aparecem aqui.</p>'}</div></section>
       </div>`;
-    mount(moldura('', `Oi, ${esc(primeiro(u))}`, 'Sua busca desde terça, num lugar só.', corpo, `<button class="pt-btn pt-btn-green" type="button" data-novabusca>+ Nova busca</button>`), 'Minha conta');
+    mount(moldura('', `Oi, ${esc(primeiro(u))}`, 'Sua busca desde terça, num lugar só.', corpo), 'Minha conta');
     $('#u-nb').addEventListener('click', e=>{ const b=e.target.closest('[data-nb]'); if(!b) return; $$('[data-nb]').forEach(x=>x.setAttribute('aria-pressed',x===b)); const bb=buscas.find(x=>x.id===b.dataset.nb); const L = bb ? bateBusca(bb).sort((a,c)=>a.dias-c.dias).slice(0,3) : novos; $('#u-nb-l').innerHTML = L.map(cardNovo).join('') || '<p class="pt-u-p">Nada novo nessa busca desde terça.</p>'; });
     ligaNota();
   }
   function primeiraVisita(u, passos, F){
     const c=C(), feitos=passos.filter(Boolean).length;
     const novos=T.imoveis().slice().sort((a,b)=>a.dias-b.dias).slice(0,3);
-    const P4=[['Salve sua primeira busca','A gente avisa quando entrar imóvel novo.','Fazer uma busca','data-novabusca'],['Guarde um imóvel no coração','Seus favoritos e as mudanças de preço aparecem aqui.','Buscar imóveis','href="#busca"'],['Conte como é seu bairro',`Sua nota ajuda quem está procurando casa em ${c.curta}.`,'Escolher meu bairro','data-umora'],['Descubra quanto você pode pagar','Leva 1 minuto. O valor fica só com você.','Fazer a conta','href="#conta-quanto"']];
-    const corpo = `<section class="pt-u-box pt-u-steps" aria-label="Primeiros passos"><div class="pt-u-bh"><h2>Primeiros passos</h2><span class="pt-u-prog"><i style="width:${feitos*25}%"></i></span><span class="pt-muted">${feitos} de 4</span></div>
-        <div class="pt-u-g4">${P4.map(([t,p,a,at],k)=>`<${at.startsWith('href')?'a':'button type="button"'} ${at} class="pt-u-step ${passos[k]?'ok':''}"><span class="pt-u-n">${passos[k]?ic('i-check-s','i-20'):k+1}</span><b>${t}</b><span>${p}</span><em>${passos[k]?'Feito':a}</em></${at.startsWith('href')?'a':'button'}>`).join('')}</div></section>
+    const P4=[['Salve sua primeira busca','A gente avisa quando entrar imóvel novo.','Fazer uma busca','data-novabusca','i-bell'],['Guarde um imóvel no coração','Seus favoritos e as mudanças de preço aparecem aqui.','Buscar imóveis','href="#busca"','i-heart'],['Conte como é seu bairro',`Sua nota ajuda quem está procurando casa em ${c.curta}.`,'Escolher meu bairro','data-umora','i-pin'],['Descubra quanto você pode pagar','Leva 1 minuto. O valor fica só com você.','Fazer a conta','href="#conta-quanto"','i-calc']];
+    const corpo = `<section class="pt-u-box pt-u-steps" aria-label="Primeiros passos"><div class="pt-u-bh"><h2>Primeiros passos</h2></div>
+        <div class="pt-u-g4">${P4.map(([t,p,a,at,i],k)=>`<${at.startsWith('href')?'a':'button type="button"'} ${at} class="pt-u-step ${passos[k]?'ok':''}"><span class="pt-u-sic">${ic(passos[k]?'i-check-s':i,'i-24')}</span><b>${t}</b><span>${p}</span><em>${passos[k]?'Feito':a}</em></${at.startsWith('href')?'a':'button'}>`).join('')}</div></section>
       <div class="pt-u-row r21">
         <section class="pt-u-box"><div class="pt-u-bh"><div><h2>Imóveis novos em ${esc(c.curta)}</h2><small class="pt-muted">Salve uma busca pra ver só o que combina com você.</small></div><a href="#busca">Ver todos</a></div><div class="pt-u-g3">${novos.map(cardNovo).join('')}</div></section>
         <section class="pt-u-box"><div class="pt-u-bh"><h2>Nos seus favoritos</h2></div>${F.length?`<ul class="pt-u-list">${F.slice(0,4).map(f=>`<li><a href="${f.href}">${mini(f.foto)}<span><span class="pt-hood">${esc(f.tit.split(' · ')[1])}</span><b>${f.preco}</b></span></a></li>`).join('')}</ul>`:vazio('Toque no coração pra guardar imóveis aqui.','Quando um deles baixar de preço, você fica sabendo.','#busca','Buscar imóveis')}</section>
@@ -211,7 +222,7 @@
         <section class="pt-u-box"><div class="pt-u-bh"><h2>Pastas</h2></div><p class="pt-u-p">Pastas servem pra separar seus favoritos e decidir junto com quem vai morar com você.</p><a class="pt-btn pt-btn-out pt-btn-sm" href="#busca">Comece guardando um imóvel</a></section>
         <section class="pt-u-box" id="u-mora"><div class="pt-u-bh"><h2>Bairros</h2></div><label class="pt-field"><span>Em que bairro você mora? Depois você conta como é morar aí.</span><select id="u-mora-s"><option value="">Escolha o bairro</option>${c.bairros.map((b,i)=>`<option value="${i}">${esc(b)}</option>`).join('')}<option value="-1">Moro fora de ${esc(c.n)}</option></select></label><button class="pt-btn pt-btn-green pt-btn-sm" type="button" id="u-mora-ok">Continuar</button></section>
       </div>`;
-    mount(moldura('', `Oi, ${esc(primeiro(u))}`, 'Que bom ter você aqui. Em quatro passos sua busca fica pronta.', corpo, `<a class="pt-btn pt-btn-green" href="#busca">Fazer minha primeira busca</a>`), 'Minha conta');
+    mount(moldura('', `Oi, ${esc(primeiro(u))}`, 'Que bom ter você aqui. Em quatro passos sua busca fica pronta.', corpo), 'Minha conta');
     $$('[data-umora]').forEach(b=>b.addEventListener('click',()=>{ $('#u-mora').scrollIntoView({behavior:'smooth',block:'center'}); $('#u-mora-s').focus({preventScroll:true}); }));
     $('#u-mora-ok').addEventListener('click',()=>{ const v=$('#u-mora-s').value; if(v===''){ VC.toast('Escolhe um bairro da lista.'); return; } const uu=T.user(); uu.mora=+v<0?null:+v; set('user',uu); if(+v>=0) location.hash='avaliar-'+bslug(+v); else VC.render(); });
   }
@@ -281,7 +292,7 @@
     const corpo = `${L.map(b=>`<article class="pt-u-box pt-u-busca"><div class="pt-u-bl"><div class="pt-row"><h2>${esc(nomeBusca(b))}</h2><em class="pt-u-chip ${b.novos?'y':''}">${b.novos?b.novos+' novos':'nada novo'}</em></div>
         <div class="pt-u-filt">${[b.fin==='venda'?'Comprar':'Alugar', ...b.tipos, b.quartos?b.quartos+'+ quartos':'', b.pmax?'Até '+(b.fin==='aluguel'?brl(T.escala(b.pmax,'aluguel')):brlK(T.escala(b.pmax,'venda'))):'', b.extra||''].filter(Boolean).map(t=>`<span>${esc(t)}</span>`).join('')}${(b.b.length?b.b.map(B):['Qualquer bairro']).map(t=>`<span class="c">${esc(t)}</span>`).join('')}${b.viz?'<span>+ vizinhos</span>':''}</div>
         <small class="pt-muted">${(n=>n+" "+plural(n,"imóvel bate","imóveis batem"))(bateBusca(b).length || b.total)} com essa busca hoje</small>
-        <div class="pt-row"><button type="button" class="pt-linkish c" data-ver="${b.id}">Ver imóveis</button><button type="button" class="pt-linkish c" data-editar="${b.id}">Editar filtros</button><button type="button" class="pt-linkish c" data-renomear="${b.id}">Renomear</button><button type="button" class="pt-linkish" data-excluir="${b.id}">Excluir</button></div></div>
+        <div class="pt-row pt-u-bacts"><button type="button" class="pt-btn pt-btn-green pt-btn-sm" data-ver="${b.id}">Ver imóveis</button><button type="button" class="pt-u-bact" data-editar="${b.id}">${ic('i-adjust','i-20')}Editar filtros</button><button type="button" class="pt-u-bact" data-renomear="${b.id}">${ic('i-pencil','i-20')}Renomear</button><button type="button" class="pt-u-bact del" data-excluir="${b.id}">${ic('i-trash','i-20')}Excluir</button></div></div>
         <div class="pt-u-br"><span class="pt-u-lbl">Me avisar</span>${seg('data-freq-'+b.id, FREQ, b.freq)}<small class="pt-muted">${FREQ_HELP[b.freq]}</small></div></article>`).join('') || `<div class="pt-u-empty wide"><b>Nenhuma busca salva ainda.</b><span>Salve uma busca e a gente te avisa quando entrar imóvel novo.</span><button class="pt-btn pt-btn-green pt-btn-sm" type="button" data-novabusca>+ Nova busca</button></div>`}
       <section class="pt-u-tip"><span class="pt-btn pt-btn-out pt-btn-sm" aria-hidden="true">${ic('i-bell','i-20')} Salvar busca</span><p><b>Dica:</b> filtrou e gostou do resultado? Toque em Salvar busca na própria página de resultados. Dá pra salvar até 10 buscas.</p></section>`;
     mount(moldura('buscas','Buscas salvas', tot?`A gente te avisa quando entrar imóvel novo. ${tot} chegaram desde terça.`:'A gente te avisa quando entrar imóvel novo.', corpo, `<button class="pt-btn pt-btn-green" type="button" data-novabusca>+ Nova busca</button>`), 'Buscas salvas');
@@ -351,14 +362,14 @@
     return `<div class="pt-u-tbl" role="table"><div class="pt-u-tr h" role="row"><span>Imóvel</span><span>Anunciante</span><span>Quando</span><span>Andamento</span>${curto?'':'<span></span>'}</div>
       ${L.map(c=>`<div class="pt-u-tr ${c.st==='drop'?'off':''}" role="row"><a href="${c.href}" class="pt-u-ti">${mini(c.foto)}<span><span class="pt-hood">${esc(c.tit)}</span><b>${c.preco}</b>${curto?'':`<small>${esc(c.at)}</small>`}</span></a>
         <span><b>${esc(c.who)}</b><small>${esc(c.emp?c.emp+' · ':'')}${esc(c.canal)}</small></span><span>${quando(c.when)}</span>
-        <label class="pt-u-st s-${c.st}"><span class="sr">Andamento</span><select data-st="${c.k}">${ST.map(([v,l])=>`<option value="${v}" ${v===c.st?'selected':''}>${l}</option>`).join('')}</select></label>
-        ${curto?'':`<span class="pt-u-ta"><button type="button" class="pt-linkish c" data-soon="Abriria o ${c.canal==='Ligação'?'telefone':'WhatsApp'} de ${esc(c.who)}.">${c.canal==='Ligação'?'Ver telefone':c.canal==='WhatsApp'?'Chamar no WhatsApp':'Mandar outra mensagem'}</button><a class="pt-linkish c" href="${c.href}">Ver anúncio</a></span>`}</div>`).join('')}</div>`;
+        <label class="pt-u-st s-${c.st}"><span class="sr">Andamento</span><i class="pt-u-dot" aria-hidden="true"></i><select data-st="${c.k}">${ST.map(([v,l])=>`<option value="${v}" ${v===c.st?'selected':''}>${l}</option>`).join('')}</select></label>
+        ${curto?'':`<span class="pt-u-ta"><button type="button" class="pt-linkish c" data-soon="Abriria o ${c.canal==='Ligação'?'telefone':'WhatsApp'} de ${esc(c.who)}.">${c.canal==='Ligação'?'Ver telefone':c.canal==='WhatsApp'?'Chamar no WhatsApp':'Mandar outra mensagem'}</button></span>`}</div>`).join('')}</div>`;
   }
   document.addEventListener('change', e=>{ const s=e.target.closest('[data-st]'); if(!s) return; const L=get('contatos',[]); L[+s.dataset.st].st=s.value; set('contatos',L); s.parentNode.className='pt-u-st s-'+s.value; s.closest('.pt-u-tr').classList.toggle('off', s.value==='drop'); if(location.hash==='#conta-contatos') VC.render(); });
   function contatos(){
     let f='all'; const corpo = `<div class="pt-chips sm" id="u-cf"></div><section class="pt-u-box" id="u-ct"></section><p class="pt-muted">O andamento é só seu: o anunciante não vê. Contatos sem marcação há mais de 30 dias ganham a pergunta “Ainda tem interesse?” no Início.</p>`;
     mount(moldura('contatos','Contatos','Os anunciantes que você chamou. A conversa acontece no WhatsApp ou no e-mail, então marque aqui em que pé está cada um.', corpo), 'Contatos');
-    const draw = () => { const L=contatosList(); $('#u-cf').innerHTML = [['all','Todos']].concat(ST.slice(1)).map(([k,l])=>`<button type="button" class="pt-chip" data-cf="${k}" aria-pressed="${f===k}">${l} · ${k==='all'?L.length:L.filter(c=>c.st===k).length}</button>`).join(''); const X=L.filter(c=>f==='all'||c.st===f); $('#u-ct').innerHTML = X.length?tabelaContatos(X):`<p class="pt-u-p">Nenhum contato com esse andamento.</p>`; };
+    const draw = () => { const L=contatosList(); $('#u-cf').innerHTML = [['all','Todos']].concat(ST.slice(1)).map(([k,l])=>`<button type="button" class="pt-chip" data-cf="${k}" aria-pressed="${f===k}">${l} · ${k==='all'?L.length:L.filter(c=>c.st===k).length}</button>`).join(''); const X=L.filter(c=>f==='all'||c.st===f); $('#u-ct').innerHTML = X.length?tabelaContatos(X):`<p class="pt-u-p">${L.length?'Nenhum contato com esse andamento.':'Você ainda não chamou nenhum anunciante. Quando chamar, o contato aparece aqui.'}</p>`; };
     draw(); $('#u-cf').addEventListener('click', e=>{ const b=e.target.closest('[data-cf]'); if(b){ f=b.dataset.cf; draw(); } });
   }
 
@@ -370,8 +381,8 @@
     const draw = () => {
       if(tab==='seen'){ const V=get('vistos',[]).filter(v=>T.imovel(v.id)); const grupos={}; V.forEach(v=>{ const g=quando(v.t); (grupos[g]=grupos[g]||[]).push(v); });
         $('#u-hist').innerHTML = Object.keys(grupos).length ? Object.entries(grupos).map(([g,L])=>`<section><h2 class="pt-u-h2">${g}</h2><div class="pt-u-g4">${L.map(v=>{ const im=T.imovel(v.id); return `<article class="pt-u-fav"><a class="pt-u-ph" href="#imovel-${im.id}">${img(im.fotos[0],im.tit)}</a>${T.favBtn('i:'+im.id)}<a class="pt-u-fb" href="#imovel-${im.id}"><span class="pt-hood">${esc(im.tipo)} · ${esc(im.bairro)}</span><b>${T.precoI(im)}</b><small class="pt-muted">Visto às ${new Date(v.t).getHours()}h${String(new Date(v.t).getMinutes()).padStart(2,'0')}</small></a></article>`; }).join('')}</div></section>`).join('') : `<div class="pt-u-empty wide"><b>Nada por aqui.</b><span>Os imóveis que você abrir aparecem nesta lista por 30 dias.</span><a class="pt-btn pt-btn-out pt-btn-sm" href="#busca">Buscar imóveis</a></div>`;
-      } else { const S=[[['Comprar','Casa','3+ quartos','Até '+brlK(T.escala(480000,'venda'))],[1],'Hoje, 14h15',true],[['Comprar','Casa','Com piscina'],[11],'Ontem, 20h05'],[['Alugar','Apartamento','Até '+brl(T.escala(2500,'aluguel'))],[0,12],'Ontem, 19h50'],[['Comprar','Terreno'],[11],'Segunda, 23 nov']];
-        $('#u-hist').innerHTML = `<section class="pt-u-box"><ul class="pt-u-list">${S.map(([t,b,w,salva],k)=>`<li><div class="pt-u-hs"><span class="pt-u-filt">${t.map(x=>`<span>${esc(x)}</span>`).join('')}${b.map(i=>`<span class="c">${esc(B(i))}</span>`).join('')}</span><small class="pt-muted">${w}</small></div><span class="pt-row"><button type="button" class="pt-linkish c" data-hbusca="${k}">Buscar de novo</button>${salva?'<em class="pt-u-chip">Já está salva</em>':'<button type="button" class="pt-linkish c" data-novabusca>Salvar busca</button>'}</span></li>`).join('')}</ul></section>`;
+      } else { const S=T.user().novo?[]:[[['Comprar','Casa','3+ quartos','Até '+brlK(T.escala(480000,'venda'))],[1],'Hoje, 14h15',true],[['Comprar','Casa','Com piscina'],[11],'Ontem, 20h05'],[['Alugar','Apartamento','Até '+brl(T.escala(2500,'aluguel'))],[0,12],'Ontem, 19h50'],[['Comprar','Terreno'],[11],'Segunda, 23 nov']];
+        $('#u-hist').innerHTML = !S.length ? `<div class="pt-u-empty wide"><b>Nenhuma busca recente.</b><span>As buscas que você fizer aparecem aqui por 30 dias.</span><a class="pt-btn pt-btn-out pt-btn-sm" href="#busca">Buscar imóveis</a></div>` : `<section class="pt-u-box"><ul class="pt-u-list">${S.map(([t,b,w,salva],k)=>`<li><div class="pt-u-hs"><span class="pt-u-filt">${t.map(x=>`<span>${esc(x)}</span>`).join('')}${b.map(i=>`<span class="c">${esc(B(i))}</span>`).join('')}</span><small class="pt-muted">${w}</small></div><span class="pt-row"><button type="button" class="pt-linkish c" data-hbusca="${k}">Buscar de novo</button>${salva?'<em class="pt-u-chip">Já está salva</em>':'<button type="button" class="pt-linkish c" data-novabusca>Salvar busca</button>'}</span></li>`).join('')}</ul></section>`;
         $$('[data-hbusca]').forEach(b=>b.addEventListener('click',()=>{ const [t,bb]=S[+b.dataset.hbusca]; T.buscar({fin:t[0]==='Alugar'?'aluguel':'venda', tipos:[t[1]], bairro:B(bb[0])}); }));
       }
     };
@@ -386,16 +397,16 @@
     let qt='mine';
     const corpo = `${u.mora!=null?`<section class="pt-u-box pt-u-mora"><div><span class="pt-u-lbl">Onde você mora</span><h2>${esc(B(u.mora))}</h2><span class="pt-muted">Sua nota</span>${stars(m.n,true)}</div>
         <div>${m.txt?`<p class="pt-u-quote">“${esc(m.txt)}”</p>`:'<p class="pt-u-p">Você ainda não contou como é morar aí.</p>'}<div class="pt-u-filt">${(m.tags||[]).map(t=>`<span>${esc(t)}</span>`).join('')}</div>
-        <span class="pt-row"><a class="pt-btn pt-btn-out pt-btn-sm" href="#avaliar-${bslug(u.mora)}">${m.txt?'Editar avaliação':'Avaliar o bairro'}</a>${m.txt?'<small class="pt-muted">12 pessoas acharam útil</small>':''}</span></div></section>`
+        <span class="pt-row"><a class="pt-btn pt-btn-out pt-btn-sm" href="#avaliar-${bslug(u.mora)}">${m.txt?'Editar avaliação':'Avaliar o bairro'}</a>${m.txt&&!u.novo?'<small class="pt-muted">12 pessoas acharam útil</small>':''}</span></div></section>`
         : `<section class="pt-u-box"><p class="pt-u-p">Conte em que bairro você mora no seu <a href="#conta-perfil">Perfil</a> para avaliar como é morar aí.</p></section>`}
       <section class="pt-u-box"><div class="pt-u-bh"><h2>Perguntas e respostas</h2>${seg('data-qt',[['mine','Minhas perguntas'],['ans','Minhas respostas']],'mine')}</div><ul class="pt-u-list" id="u-qs"></ul></section>
       <section><div class="pt-u-bh"><div><h2 class="pt-u-h2">Bairros que você acompanha</h2><small class="pt-muted">Você recebe perguntas novas e imóveis novos desses bairros.</small></div></div>
         <div class="pt-u-g3">${seg0.map(i=>{ const o=AV.by(BG(i)), nota=o&&o.show; return `<article class="pt-u-box pt-u-bf"><div class="pt-row sb"><b>${esc(B(i))}</b>${nota?`<span class="pt-row">${stars(nota)}<b>${String(nota).replace('.',',')}</b></span>`:''}</div><small class="pt-muted">${o?o.n:0} avaliações</small><div class="pt-u-filt">${(o&&o.tags||[]).slice(0,2).map(([t])=>`<span>${esc(t)}</span>`).join('')}</div><span class="pt-u-chip ${i===2?'y':''}">${i===1?'1 pergunta nova · 8 imóveis novos':i===2?'2 respostas novas pra você':'Nada novo desde terça'}</span><span class="pt-row"><a class="pt-linkish c" href="#bairro-${bslug(i)}">Ver bairro</a><button type="button" class="pt-linkish" data-unf="${i}">Deixar de acompanhar</button></span></article>`; }).join('')}
           <label class="pt-u-box pt-u-add"><span aria-hidden="true">+</span><b>Acompanhar outro bairro</b><select id="u-seg"><option value="">Escolha o bairro</option>${C().bairros.map((b,i)=>seg0.includes(i)?'':`<option value="${i}">${esc(b)}</option>`).join('')}</select></label></div></section>`;
     mount(moldura('bairros','Bairros','Quem mora conta como é. Suas avaliações, perguntas e os bairros que você acompanha.', corpo, `<a class="pt-btn pt-btn-out" href="#bairro-${bslug(u.mora??2)}/perguntas">Fazer uma pergunta</a>`), 'Bairros');
-    const Q = () => qt==='mine' ? [[2,'perguntou há 2 dias','A rua do mercado alaga quando chove forte?','“Só na esquina, e escoa rápido.” — Ana, moradora há 6 anos','2 respostas novas','y'],[1,'perguntou dia 18 nov','Tem escola estadual perto da praça?','4 respostas','respondida','']]
+    const Q = () => u.novo ? [] : qt==='mine' ? [[2,'perguntou há 2 dias','A rua do mercado alaga quando chove forte?','“Só na esquina, e escoa rápido.” — Ana, moradora há 6 anos','2 respostas novas','y'],[1,'perguntou dia 18 nov','Tem escola estadual perto da praça?','4 respostas','respondida','']]
       : [[u.mora??3,'você respondeu ontem','O bairro é seguro pra caminhar à noite?','“Nas ruas principais sim, bem iluminadas.” — você','5 acharam útil',''],[u.mora??3,'você respondeu dia 10 nov','Tem feira livre no bairro?','“Toda quinta de manhã, na praça.” — você','3 acharam útil','']];
-    const draw = () => { $('#u-qs').innerHTML = Q().map(([i,w,t,s,bd,c])=>`<li><a href="#bairro-${bslug(i)}/perguntas"><span><small><b class="c">${esc(B(i))}</b> · ${w}</small><b>${t}</b><small>${s}</small></span><em class="pt-u-chip ${c}">${bd}</em></a></li>`).join(''); };
+    const draw = () => { $('#u-qs').innerHTML = !Q().length ? `<li class="pt-u-p">${qt==='mine'?'Você ainda não fez nenhuma pergunta. Na página de cada bairro, quem mora lá responde.':'Você ainda não respondeu nenhuma pergunta.'}</li>` : Q().map(([i,w,t,s,bd,c])=>`<li><a href="#bairro-${bslug(i)}/perguntas"><span><small><b class="c">${esc(B(i))}</b> · ${w}</small><b>${t}</b><small>${s}</small></span><em class="pt-u-chip ${c}">${bd}</em></a></li>`).join(''); };
     draw(); ligaNota();
     $('#main').addEventListener('click', e=>{ const t=e.target.closest('[data-qt]'); if(t){ qt=t.dataset.qt; $$('[data-qt]').forEach(x=>x.setAttribute('aria-pressed',x===t)); draw(); } const uf=e.target.closest('[data-unf]'); if(uf){ set('seguindo', get('seguindo',[]).filter(x=>x!==+uf.dataset.unf)); VC.render(); } });
     $('#u-seg').addEventListener('change', e=>{ if(e.target.value==='') return; set('seguindo', get('seguindo',[]).concat(+e.target.value)); VC.toast(`Agora você acompanha o ${B(+e.target.value)}.`); VC.render(); });
@@ -466,11 +477,11 @@
             <div class="pt-u-line"><span><b>Contas conectadas</b><small>${u.via==='google'?'Google conectado':u.via==='apple'?'Apple conectada':'Nenhuma ainda'}</small></span><button class="pt-linkish c" type="button" data-soon="Conectar outra conta entra no site final.">${u.via==='google'?'Conectar Apple':'Conectar Google'}</button></div></section>
           <section class="pt-u-box"><h2 class="pt-u-h2">Aparelhos conectados</h2><p class="pt-muted">Não reconhece algum? Desconecte.</p>
             <div class="pt-u-line"><span><b>Este navegador</b><small>${esc(C().n)} · agora</small></span><em class="pt-u-chip g">Este aparelho</em></div>
-            <div class="pt-u-line" id="u-dev2"><span><b>App ValeCasa no Android</b><small>${esc(C().n)} · ontem</small></span><button class="pt-linkish c" type="button" id="u-desc">Desconectar</button></div></section>`
+            ${u.novo?'':`<div class="pt-u-line" id="u-dev2"><span><b>App ValeCasa no Android</b><small>${esc(C().n)} · ontem</small></span><button class="pt-linkish c" type="button" id="u-desc">Desconectar</button></div>`}</section>`
         : `<section class="pt-u-box"><h2 class="pt-u-h2">O que a gente guarda</h2>${[['Quanto posso pagar','Renda, entrada e FGTS ficam só com você. Nunca vão para anunciantes.','Apagar a conta feita','data-apaga="quanto"'],['Histórico','Imóveis vistos e buscas dos últimos 30 dias.','Ver histórico','href="#conta-historico"'],['Cookies','Só os essenciais estão ligados. Os de análise ajudam a melhorar o site.','Mudar preferências','data-soon="As preferências de cookies entram no site final."'],['Seus dados','Uma cópia de tudo que você guardou no ValeCasa.','Pedir uma cópia','data-soon="No site final, a cópia chega por e-mail em até 24 horas."']].map(([t,p,a,at])=>`<div class="pt-u-line"><span><b>${t}</b><small>${p}</small></span>${at.startsWith('href')?`<a class="pt-linkish c" ${at}>${a}</a>`:`<button type="button" class="pt-linkish c" ${at}>${a}</button>`}</div>`).join('')}</section>
           <section class="pt-u-box pt-u-del"><h2 class="pt-u-h2">Excluir conta</h2><p class="pt-muted">Apaga seus favoritos, pastas, buscas, avaliações e contatos. Pastas compartilhadas continuam com quem você convidou. Não dá pra desfazer.</p><button class="pt-btn pt-btn-out pt-danger-o" type="button" id="u-del">Excluir minha conta</button></section>`;
-      if(tab==='sec'){ $('#u-desc').addEventListener('click',()=>{ $('#u-dev2').remove(); VC.toast('Aparelho desconectado.'); }); }
-      if(tab==='priv'){ $('#u-del').addEventListener('click', e=>{ const b=e.currentTarget; if(!b.dataset.ok){ b.dataset.ok=1; b.textContent='Sim, excluir tudo'; b.classList.add('pt-danger'); return; } ['user','buscas','pastas','notas','contatos','quanto','seguindo','minhaNota','seed','vistos','notif'].forEach(k=>localStorage.removeItem('vc:pt:'+k)); VC.toast('Conta excluída. (Protótipo: só apagamos os dados deste navegador.)'); location.hash='inicio'; }); }
+      if(tab==='sec' && $('#u-desc')){ $('#u-desc').addEventListener('click',()=>{ $('#u-dev2').remove(); VC.toast('Aparelho desconectado.'); }); }
+      if(tab==='priv'){ $('#u-del').addEventListener('click', e=>{ const b=e.currentTarget; if(!b.dataset.ok){ b.dataset.ok=1; b.textContent='Sim, excluir tudo'; b.classList.add('pt-danger'); return; } localStorage.removeItem('vc:pt:user'); zeraConta(); VC.toast('Conta excluída. (Protótipo: só apagamos os dados deste navegador.)'); location.hash='inicio'; }); }
     };
     draw();
     $('#main').addEventListener('click', e=>{ const t=e.target.closest('[data-ct]'); if(t){ tab=t.dataset.ct; $$('[data-ct]').forEach(x=>x.setAttribute('aria-pressed',x===t)); draw(); }

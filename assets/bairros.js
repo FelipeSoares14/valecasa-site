@@ -262,7 +262,7 @@
   /* ===== QUESTIONÁRIO ===== */
   const STEPS = [['Vínculo','Sua relação com o bairro'],['Impressão geral','Nota e uma frase'],['Critérios','8 pontos, um toque cada'],['Fortes e fracos','Etiquetas e seu relato'],['Para quem combina','Opcional'],['Perguntas rápidas','Opcional'],['Dica de morador','Opcional']];
   const PCT = [14,29,43,57,71,86,100];
-  const VINC = [['mora','Moro aqui','Avalia e conta na nota'],['morou','Já morei','Saiu há até 5 anos; conta na nota'],['trab','Trabalho ou estudo aqui','Comenta e responde perguntas'],['cor','Sou corretor ou imobiliária','Responde perguntas com selo Corretor']];
+  const VINC = [['mora','Moro aqui','Avalia e conta na nota','i-home'],['morou','Já morei','Saiu há até 5 anos; conta na nota','i-key'],['trab','Trabalho ou estudo aqui','Comenta e responde perguntas','i-academic'],['cor','Sou corretor ou imobiliária','Responde perguntas com selo Corretor','i-building']];
   const NOTA_L = ['','Ruim','Fraco','Regular','Bom','Ótimo'];
   const LUGARES = new Set(['Guará','Guaratinguetá','Dutra','Via','Buriti','Shopping','EEAR','UNESP','FEG','Santa','Casa','Estação','Paraíba','Rio','Centro','Mantiqueira','São','Paulo','UBS','Natal','Carnaval'].concat(D.bairros.flatMap(b=>b.n.split(' '))));
   function nomeSuspeito(txt){
@@ -291,7 +291,7 @@
       const s=S.step;
       if(s===1) return `<div class="qz-body"><div><h2>Qual é a sua relação com o bairro?</h2><p>Isso aparece ao lado da sua avaliação e define se ela entra na nota.</p></div>
         <div class="fld"><label for="qz-b">Bairro</label><select class="input" id="qz-b">${AV.list.map(x=>`<option value="${x.slug}" ${x===o?'selected':''}>${esc(x.nome)}</option>`).join('')}</select><span class="cap">Não é esse? Escolha o seu.</span></div>
-        <div class="opts" role="group" aria-label="Sua relação com o bairro">${VINC.map(([v,l,d])=>`<button class="opt" type="button" data-one="vinc" data-v="${v}" aria-pressed="${S.vinc===v}"><b>${l}</b><span class="cap">${d}</span></button>`).join('')}</div>
+        <div class="opts" role="group" aria-label="Sua relação com o bairro">${VINC.map(([v,l,d,i])=>`<button class="opt has-ic" type="button" data-one="vinc" data-v="${v}" aria-pressed="${S.vinc===v}"><span class="opt-ic" aria-hidden="true">${ic(i,'i-20')}</span><b>${l}</b><span class="cap">${d}</span></button>`).join('')}</div>
         ${S.vinc&&!conta() ? `<div class="bp-note">${ic('i-info','i-20')}<span>${S.vinc==='cor'?'Corretores e imobiliárias não avaliam: eles têm interesse no resultado. Mas podem responder perguntas, com o selo Corretor.':'Quem trabalha ou estuda aqui não entra na nota, mas pode comentar e responder perguntas de quem está chegando.'}</span></div>`
         : `<div class="fld"><span>Há quanto tempo?</span>${one('tempo',[['<1','Menos de 1 ano'],['1-5','1 a 5 anos'],['5+','Mais de 5 anos']])}</div>
         <div class="row" style="gap:24px;align-items:flex-start"><div class="fld"><span>Você mora em <span class="cap">(opcional)</span></span>${one('moradia',[['casa','Casa'],['apto','Apartamento'],['cond','Condomínio fechado']])}</div><div class="fld"><span>Você <span class="cap">(opcional)</span></span>${one('posse',[['aluga','Aluga'],['dono','É dono']])}</div></div>
